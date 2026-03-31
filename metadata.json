@@ -1,0 +1,9 @@
+{
+  "name": "SenHub",
+  "description": "SenHub: The central digital hub for Gia Đình Phật Tử (GĐPT). A multi-tenant platform for learning, competition, and management.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}

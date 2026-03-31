@@ -1,0 +1,158 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: tenants
+    // Document ID: tenantId
+    // Fields:
+    //   - tenantCode: string (required) - unique code
+    //   - name: string (required) - unit name
+    //   - logoUrl: string (optional) - unit logo
+    //   - themeColor: string (required) - unit primary color
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: users
+    // Document ID: userId
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - displayName: string (optional)
+    //   - role: string (required, enum: ADMIN, HUYNH_TRUONG, DOAN_SINH)
+    //   - rank: string (optional)
+    //   - tenantCode: string (required)
+    //   - levelId: string (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: lessons
+    // Document ID: lessonId
+    // Fields:
+    //   - levelId: string (required)
+    //   - title: string (required)
+    //   - type: string (required, enum: Phật pháp, Chuyên môn, Văn nghệ)
+    //   - spirit: string (optional)
+    //   - fullContent: string (optional)
+    //   - shortContent: string (optional)
+    //   - mediaUrls: list (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: chatRooms
+    // Document ID: roomId
+    // Fields:
+    //   - name: string (required)
+    //   - tenantCode: string (optional) - if null, CROSS_UNIT
+    //   - members: list (optional)
+    //   - type: string (required, enum: UNIT, CROSS_UNIT)
+    //
+    // Collection: chatRooms/{roomId}/messages
+    // Document ID: messageId
+    // Fields:
+    //   - roomId: string (required)
+    //   - senderUid: string (required)
+    //   - senderName: string (optional)
+    //   - content: string (required)
+    //   - timestamp: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN') ||
+          (request.auth.token.email == "luutrithon1996@gmail.com" && request.auth.token.email_verified == true)
+        );
+    }
+
+    function isHuynhTruong() {
+      return isAuthenticated() &&
+        (
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['ADMIN', 'HUYNH_TRUONG']) ||
+          isAdmin()
+        );
+    }
+
+    function sameTenant(tenantCode) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.tenantCode == tenantCode;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'tenantCode']) &&
+             data.uid is string &&
+             data.email is string &&
+             data.role in ['ADMIN', 'HUYNH_TRUONG', 'DOAN_SINH'] &&
+             data.tenantCode is string;
+    }
+
+    function isValidLesson(data) {
+      return data.keys().hasAll(['levelId', 'title', 'type']) &&
+             data.levelId is string &&
+             data.title is string &&
+             data.type in ['Phật pháp', 'Chuyên môn', 'Văn nghệ'];
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['roomId', 'senderUid', 'content', 'timestamp']) &&
+             data.roomId is string &&
+             data.senderUid == request.auth.uid &&
+             data.content is string && data.content.size() < 2000 &&
+             data.timestamp is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /tenants/{tenantId} {
+      // Allow public read for unit discovery/login
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (isOwner(userId) || sameTenant(resource.data.tenantCode) || isAdmin());
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (isOwner(userId) || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && (isOwner(userId) || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /lessons/{lessonId} {
+      allow read: if isAuthenticated();
+      allow write: if isHuynhTruong();
+    }
+
+    match /levels/{levelId} {
+      allow read: if isAuthenticated();
+      allow write: if isHuynhTruong();
+    }
+
+    match /chatRooms/{roomId} {
+      allow read: if isAuthenticated() && (resource.data.type == 'CROSS_UNIT' || sameTenant(resource.data.tenantCode));
+      allow write: if isHuynhTruong();
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() && (get(/databases/$(database)/documents/chatRooms/$(roomId)).data.type == 'CROSS_UNIT' || sameTenant(get(/databases/$(database)/documents/chatRooms/$(roomId)).data.tenantCode));
+        allow create: if isAuthenticated() && isValidMessage(request.resource.data);
+        allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.senderUid == request.auth.uid);
+      }
+    }
+  }
+}

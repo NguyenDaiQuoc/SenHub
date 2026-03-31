@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: senhub-ai
+  labels:
+    app: senhub-ai
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: senhub-ai
+  template:
+    metadata:
+      labels:
+        app: senhub-ai
+    spec:
+      containers:
+      - name: ai
+        image: senhub/ai-service:latest
+        ports:
+        - containerPort: 8000
+        envFrom:
+        - secretRef:
+            name: senhub-secrets
+        - configMapRef:
+            name: senhub-config
+        resources:
+          requests:
+            cpu: "1000m"
+            memory: "1Gi"
+          limits:
+            cpu: "2000m"
+            memory: "2Gi"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: senhub-ai
+spec:
+  selector:
+    app: senhub-ai
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 8000
+  type: ClusterIP

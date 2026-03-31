@@ -1,0 +1,75 @@
+# Docker Compose for SenHub Monorepo
+
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:15-alpine
+    container_name: senhub-db
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-senhub_secret}
+      POSTGRES_DB: ${DB_NAME:-senhub}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Redis for Caching & Real-time
+  redis:
+    image: redis:7-alpine
+    container_name: senhub-redis
+    restart: always
+    ports:
+      - "6379:6379"
+
+  # Meilisearch for Search
+  meilisearch:
+    image: getmeili/meilisearch:v1.3
+    container_name: senhub-search
+    restart: always
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-masterKey}
+    ports:
+      - "7700:7700"
+    volumes:
+      - meili_data:/meili_data
+
+  # NestJS Backend API
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: senhub-api
+    restart: always
+    environment:
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}?schema=public
+      REDIS_URL: redis://redis:6379
+      MEILI_URL: http://meilisearch:7700
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_REGION: ${AWS_REGION}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME}
+    ports:
+      - "3001:3001"
+    depends_on:
+      - db
+      - redis
+      - meilisearch
+
+  # FastAPI AI Microservice
+  ai-service:
+    image: senhub/ai-service:latest
+    container_name: senhub-ai
+    restart: always
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+    ports:
+      - "8000:8000"
+
+volumes:
+  postgres_data:
+  meili_data:

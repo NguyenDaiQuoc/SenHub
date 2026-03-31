@@ -1,0 +1,104 @@
+{
+  "entities": {
+    "Tenant": {
+      "title": "Tenant",
+      "description": "A unit (Gia Đình) in the GĐPT organization.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tenantCode": { "type": "string", "description": "Unique code used for login." },
+        "name": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "themeColor": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenantCode", "name", "themeColor"]
+    },
+    "User": {
+      "title": "User",
+      "description": "A member of GĐPT.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "HUYNH_TRUONG", "DOAN_SINH"] },
+        "rank": { "type": "string", "description": "Hierarchical rank for Huynh Trưởng or Doan Sinh." },
+        "tenantCode": { "type": "string" },
+        "levelId": { "type": "string", "description": "Current learning level." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "tenantCode"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "A learning lesson for a specific level.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "levelId": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["Phật pháp", "Chuyên môn", "Văn nghệ"] },
+        "spirit": { "type": "string", "description": "The spirit/meaning of the lesson." },
+        "fullContent": { "type": "string" },
+        "shortContent": { "type": "string" },
+        "mediaUrls": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["levelId", "title", "type"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "A chat room for a unit or cross-unit.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "tenantCode": { "type": "string", "description": "If null, it's a cross-unit room." },
+        "members": { "type": "array", "items": { "type": "string" } },
+        "type": { "type": "string", "enum": ["UNIT", "CROSS_UNIT"] }
+      },
+      "required": ["name", "type"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A message in a chat room.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "roomId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "content": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderUid", "content"]
+    }
+  },
+  "firestore": {
+    "/tenants/{tenantId}": {
+      "schema": "Tenant",
+      "description": "Unit configurations."
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles."
+    },
+    "/lessons/{lessonId}": {
+      "schema": "Lesson",
+      "description": "Learning lessons."
+    },
+    "/levels/{levelId}": {
+      "schema": "Level",
+      "description": "Learning levels."
+    },
+    "/chatRooms/{roomId}": {
+      "schema": "ChatRoom",
+      "description": "Chat rooms."
+    },
+    "/chatRooms/{roomId}/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Messages within a room."
+    }
+  }
+}

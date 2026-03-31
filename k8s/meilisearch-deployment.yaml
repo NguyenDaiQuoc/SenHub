@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: senhub-search
+  labels:
+    app: senhub-search
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: senhub-search
+  template:
+    metadata:
+      labels:
+        app: senhub-search
+    spec:
+      containers:
+      - name: meilisearch
+        image: getmeili/meilisearch:v1.3
+        ports:
+        - containerPort: 7700
+        env:
+        - name: MEILI_MASTER_KEY
+          valueFrom:
+            secretKeyRef:
+              name: senhub-secrets
+              key: MEILI_MASTER_KEY
+        volumeMounts:
+        - name: meili-data
+          mountPath: /meili_data
+      volumes:
+      - name: meili-data
+        persistentVolumeClaim:
+          claimName: meili-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: senhub-search
+spec:
+  selector:
+    app: senhub-search
+  ports:
+  - protocol: TCP
+    port: 7700
+    targetPort: 7700
+  type: ClusterIP

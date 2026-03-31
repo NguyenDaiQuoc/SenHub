@@ -1,0 +1,174 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Multi-tenant: GĐPT Unit
+model Tenant {
+  id          String   @id @default(cuid())
+  name        String
+  logoUrl     String?
+  themeColor  String   @default("#2563EB")
+  uniqueCode  String   @unique // Used for login
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       User[]
+  levels      Level[]
+  chatRooms   ChatRoom[]
+  exams       Exam[]
+}
+
+enum Role {
+  ADMIN
+  HUYNH_TRUONG
+  DOAN_SINH
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  displayName   String
+  role          Role      @default(DOAN_SINH)
+  rank          String?   // Hierarchical rank (Unit -> Cluster -> BHD -> Central)
+  
+  tenantId      String
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+  
+  levelId       String?
+  level         Level?    @relation(fields: [levelId], references: [id])
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  messages      ChatMessage[]
+  examResults   ExamResult[]
+  favorites     FavoriteLesson[]
+}
+
+// Learning System: Levels (Mở Mắt -> Lực)
+model Level {
+  id          String   @id @default(cuid())
+  name        String   // Mở Mắt, Cánh Sen, Hướng Sen, v.v.
+  order       Int      // For hierarchical sorting
+  spirit      String   // Core message shown first
+  
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  
+  lessons     Lesson[]
+  users       User[]
+}
+
+enum LessonType {
+  PHAT_PHAP
+  CHUYEN_MON
+  VAN_NGHE
+}
+
+model Lesson {
+  id            String     @id @default(cuid())
+  title         String
+  type          LessonType
+  shortSummary  String
+  fullContent   String     @db.Text
+  mediaUrl      String?    // Image or Video URL
+  
+  levelId       String
+  level         Level      @relation(fields: [levelId], references: [id])
+  
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  favorites     FavoriteLesson[]
+}
+
+model FavoriteLesson {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([userId, lessonId])
+}
+
+// Competition System
+model Exam {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  timer       Int      // In seconds
+  
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  
+  questions   Question[]
+  results     ExamResult[]
+  
+  createdAt   DateTime @default(now())
+}
+
+model Question {
+  id          String   @id @default(cuid())
+  text        String
+  options     String[] // JSON array of options
+  correctIdx  Int
+  
+  examId      String
+  exam        Exam     @relation(fields: [examId], references: [id])
+}
+
+model ExamResult {
+  id        String   @id @default(cuid())
+  score     Int
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  examId    String
+  exam      Exam     @relation(fields: [examId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+// Real-time Chat
+model ChatRoom {
+  id          String   @id @default(cuid())
+  name        String
+  isCrossUnit Boolean  @default(false)
+  
+  tenantId    String?  // Null if cross-unit
+  tenant      Tenant?  @relation(fields: [tenantId], references: [id])
+  
+  messages    ChatMessage[]
+  createdAt   DateTime @default(now())
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  content   String
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  
+  roomId    String
+  room      ChatRoom @relation(fields: [roomId], references: [id])
+  
+  createdAt DateTime @default(now())
+}
+
+// Management: Logs (Tuần Ký)
+model Log {
+  id        String   @id @default(cuid())
+  action    String
+  details   String?
+  userId    String
+  createdAt DateTime @default(now())
+}
